@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart' as foundation;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/category.dart';
 import '../models/product.dart';
@@ -33,6 +34,17 @@ class ApiService {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer $token',
   };
+
+  /// Stored token'ı al
+  static Future<String?> _getStoredToken() async {
+    try {
+      final storage = FlutterSecureStorage();
+      return await storage.read(key: 'access_token');
+    } catch (e) {
+      print('❌ Token alınamadı: $e');
+      return null;
+    }
+  }
 
   // ===== AUTH ENDPOINTS =====
   
@@ -379,12 +391,111 @@ class ApiService {
 
   // ===== PRODUCT ENDPOINTS =====
   
+  /// Yeni ürün ekle
+  static Future<Product?> addProduct({
+    required String title,
+    required String description,
+    required String price,
+    required String location,
+    required String condition,
+    required String saleType,
+    required int categoryId,
+    String? imageUrl,
+  }) async {
+    try {
+      final token = await _getStoredToken();
+      if (token == null) {
+        throw Exception('Token bulunamadı');
+      }
+
+      final url = '$baseUrl/products/';
+      final body = {
+        'title': title,
+        'description': description,
+        'price': price,
+        'location': location,
+        'condition': condition,
+        'sale_type': saleType,
+        'category_id': categoryId,
+        if (imageUrl != null) 'image_url': imageUrl,
+      };
+
+      print('🔄 YENİ ÜRÜN EKLENİYOR');
+      print('🌐 URL: $url');
+      print('📋 Body: $body');
+      print('🔑 Token: ${token.substring(0, 10)}...');
+
+      final response = await http.post(
+        Uri.parse(url),
+        headers: getAuthHeaders(token),
+        body: jsonEncode(body),
+      );
+
+      print('📥 Response alındı:');
+      print('   Status Code: ${response.statusCode}');
+      print('   Body: ${response.body}');
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        final responseData = jsonDecode(response.body);
+        print('✅ Ürün ekleme başarılı: $responseData');
+        
+        if (responseData['product'] != null) {
+          return Product.fromJson(responseData['product']);
+        }
+        return null;
+      } else {
+        print('❌ Ürün ekleme hatası: ${response.statusCode}');
+        print('   Hata detayı: ${response.body}');
+        throw Exception('Ürün eklenemedi: ${response.statusCode} - ${response.body}');
+      }
+    } catch (e) {
+      print('💥 Ürün ekleme exception: $e');
+      throw Exception('Bağlantı hatası: $e');
+    }
+  }
+
+  /// Kullanıcının ürünlerini getir
+  static Future<List<Product>> getUserProducts(String token) async {
+    try {
+      final url = '$baseUrl/products/my-products/';
+      
+      print('🔄 KULLANICI ÜRÜNLERİ GETİRİLİYOR');
+      print('🌐 URL: $url');
+
+      final response = await http.get(
+        Uri.parse(url),
+        headers: getAuthHeaders(token),
+      );
+
+      print('📥 Response alındı:');
+      print('   Status Code: ${response.statusCode}');
+      print('   Body: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final products = (data['products'] as List)
+            .map((json) => Product.fromJson(json))
+            .toList();
+        
+        print('✅ Kullanıcı ürünleri alındı: ${products.length} ürün');
+        return products;
+      } else {
+        print('❌ Kullanıcı ürünleri hatası: ${response.statusCode}');
+        throw Exception('Kullanıcı ürünleri getirilemedi: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('💥 Kullanıcı ürünleri exception: $e');
+      throw Exception('Bağlantı hatası: $e');
+    }
+  }
+  
   /// Tüm ürünleri getir
   static Future<Map<String, dynamic>> getProducts({
     int page = 1,
     int perPage = 20,
     int? categoryId,
     String? search,
+    String? saleType,
   }) async {
     try {
       final queryParams = <String, String>{
@@ -398,6 +509,10 @@ class ApiService {
 
       if (search != null && search.isNotEmpty) {
         queryParams['search'] = search;
+      }
+
+      if (saleType != null && saleType.isNotEmpty) {
+        queryParams['sale_type'] = saleType;
       }
 
       final uri = Uri.parse('$baseUrl/products/').replace(queryParameters: queryParams);
@@ -441,25 +556,4 @@ class ApiService {
     }
   }
 
-  /// Kullanıcının ürünlerini getir
-  static Future<List<Product>> getUserProducts(String token) async {
-    try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/products/user'),
-        headers: getAuthHeaders(token),
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final products = (data['products'] as List)
-            .map((json) => Product.fromJson(json))
-            .toList();
-        return products;
-      } else {
-        throw Exception('Kullanıcı ürünleri getirilemedi: ${response.statusCode}');
-      }
-    } catch (e) {
-      throw Exception('Bağlantı hatası: $e');
-    }
-  }
 }

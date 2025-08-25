@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/category_provider.dart';
+import '../providers/product_provider.dart';
 
 import '../models/category.dart';
 
@@ -27,7 +28,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
   @override
   void initState() {
     super.initState();
-    _loadCategories();
+    // Build sırasında değil, sonrasında kategorileri yükle
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadCategories();
+    });
   }
 
   @override
@@ -274,13 +278,55 @@ class _AddProductScreenState extends State<AddProductScreen> {
   Future<void> _addProduct() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Burada ürün ekleme API'si çağrılacak
-    // Şimdilik sadece form validasyonu yapıyoruz
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ürün ekleme özelliği yakında eklenecek')),
-    );
-    
-    Navigator.pop(context);
+    if (_selectedCategory == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lütfen bir kategori seçin'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final productProvider = context.read<ProductProvider>();
+      
+      final success = await productProvider.addProduct(
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
+        price: _priceController.text.trim(),
+        location: _locationController.text.trim(),
+        condition: _selectedCondition,
+        saleType: _selectedSaleType,
+        categoryId: _selectedCategory!.id,
+        imageUrl: null, // Şimdilik null
+      );
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Ürün başarıyla eklendi!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        
+        // Ana sayfaya dön
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Ürün eklenemedi: ${productProvider.error ?? 'Bilinmeyen hata'}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('💥 Hata: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 }

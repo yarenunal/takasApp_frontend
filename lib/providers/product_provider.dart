@@ -17,6 +17,7 @@ class ProductProvider extends ChangeNotifier {
   // Filters
   int? _selectedCategoryId;
   String? _searchQuery;
+  String? _selectedSaleType;
 
   // Getters
   List<Product> get products => _products;
@@ -29,6 +30,7 @@ class ProductProvider extends ChangeNotifier {
   bool get hasMore => _hasMore;
   int? get selectedCategoryId => _selectedCategoryId;
   String? get searchQuery => _searchQuery;
+  String? get selectedSaleType => _selectedSaleType;
 
   // Constructor
   ProductProvider() {
@@ -51,6 +53,7 @@ class ProductProvider extends ChangeNotifier {
         page: _currentPage,
         categoryId: _selectedCategoryId,
         search: _searchQuery,
+        saleType: _selectedSaleType,
       );
 
       final newProducts = result['products'] as List<Product>;
@@ -86,6 +89,13 @@ class ProductProvider extends ChangeNotifier {
   /// Kategori filtrele
   Future<void> filterByCategory(int? categoryId) async {
     _selectedCategoryId = categoryId;
+    _currentPage = 1;
+    await loadProducts(refresh: true);
+  }
+
+  /// Satış tipine göre filtrele
+  Future<void> filterBySaleType(String? saleType) async {
+    _selectedSaleType = saleType;
     _currentPage = 1;
     await loadProducts(refresh: true);
   }
@@ -130,6 +140,7 @@ class ProductProvider extends ChangeNotifier {
   void clearFilters() {
     _selectedCategoryId = null;
     _searchQuery = null;
+    _selectedSaleType = null;
     _currentPage = 1;
     loadProducts(refresh: true);
   }
@@ -143,5 +154,58 @@ class ProductProvider extends ChangeNotifier {
   /// Ürünleri yenile
   Future<void> refresh() async {
     await loadProducts(refresh: true);
+  }
+
+  /// Yeni ürün ekle
+  Future<bool> addProduct({
+    required String title,
+    required String description,
+    required String price,
+    required String location,
+    required String condition,
+    required String saleType,
+    required int categoryId,
+    String? imageUrl,
+  }) async {
+    try {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+
+      final newProduct = await ApiService.addProduct(
+        title: title,
+        description: description,
+        price: price,
+        location: location,
+        condition: condition,
+        saleType: saleType,
+        categoryId: categoryId,
+        imageUrl: imageUrl,
+      );
+
+      if (newProduct != null) {
+        // Yeni ürünü listelerin başına ekle
+        _products.insert(0, newProduct);
+        _userProducts.insert(0, newProduct);
+        
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isLoading = false;
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Kullanıcının ürünlerini yenile
+  Future<void> refreshUserProducts() async {
+    await loadUserProducts('');
   }
 }
