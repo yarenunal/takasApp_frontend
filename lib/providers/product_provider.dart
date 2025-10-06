@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../services/api_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ProductProvider extends ChangeNotifier {
   List<Product> _products = [];
@@ -49,6 +50,12 @@ class ProductProvider extends ChangeNotifier {
       _error = null;
       notifyListeners();
 
+      print('🔍 ProductProvider - Filtreleme parametreleri:');
+      print('   📱 Kategori ID: $_selectedCategoryId');
+      print('   💰 Satış Tipi: $_selectedSaleType');
+      print('   🔍 Arama: $_searchQuery');
+      print('   📄 Sayfa: $_currentPage');
+      
       final result = await ApiService.getProducts(
         page: _currentPage,
         categoryId: _selectedCategoryId,
@@ -96,6 +103,40 @@ class ProductProvider extends ChangeNotifier {
   /// Satış tipine göre filtrele
   Future<void> filterBySaleType(String? saleType) async {
     _selectedSaleType = saleType;
+    _currentPage = 1;
+    await loadProducts(refresh: true);
+  }
+
+  /// Tek seferde kategori ve satış tipine göre filtrele
+  Future<void> filterProducts({
+    int? categoryId,
+    String? saleType,
+  }) async {
+    print('🔍 ProductProvider.filterProducts çağrıldı:');
+    print('   📱 Kategori ID: $categoryId');
+    print('   💰 Satış Tipi: $saleType');
+    
+    _selectedCategoryId = categoryId;
+    _selectedSaleType = saleType;
+    _currentPage = 1;
+    
+    print('🔍 Filtreleme parametreleri güncellendi:');
+    print('   📱 _selectedCategoryId: $_selectedCategoryId');
+    print('   💰 _selectedSaleType: $_selectedSaleType');
+    
+    await loadProducts(refresh: true);
+  }
+
+  /// Arama yap
+  Future<void> searchProducts(String query) async {
+    _searchQuery = query;
+    _currentPage = 1;
+    await loadProducts(refresh: true);
+  }
+
+  /// Aramayı temizle
+  Future<void> clearSearch() async {
+    _searchQuery = null;
     _currentPage = 1;
     await loadProducts(refresh: true);
   }
@@ -206,6 +247,18 @@ class ProductProvider extends ChangeNotifier {
 
   /// Kullanıcının ürünlerini yenile
   Future<void> refreshUserProducts() async {
-    await loadUserProducts('');
+    try {
+      // Gerçek token'ı al
+      final storage = FlutterSecureStorage();
+      final token = await storage.read(key: 'access_token');
+      
+      if (token != null) {
+        await loadUserProducts(token);
+      } else {
+        print('❌ Token bulunamadı, kullanıcı ürünleri yenilenemiyor');
+      }
+    } catch (e) {
+      print('❌ Kullanıcı ürünleri yenilenirken hata: $e');
+    }
   }
 }

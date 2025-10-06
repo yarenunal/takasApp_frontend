@@ -3,7 +3,7 @@ class Category {
   final String name;
   final String? description;
   final String? icon;
-  final String type;
+  final String? type;
   final int? parentId;
   final bool isActive;
   final DateTime? createdAt;
@@ -15,7 +15,7 @@ class Category {
     required this.name,
     this.description,
     this.icon,
-    required this.type,
+    this.type,
     this.parentId,
     this.isActive = true,
     this.createdAt,

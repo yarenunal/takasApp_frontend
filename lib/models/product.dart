@@ -7,17 +7,19 @@ class Product {
   final String? description;
   final double? price;
   final String? priceRange;
-  final String condition;
-  final String saleType;
+  final String? condition;
+  final String? saleType;
   final String? location;
-  final String status;
+  final String? status;
   final int categoryId;
   final int userId;
+   String? imageUrl;
   final DateTime? createdAt;
   final DateTime? updatedAt;
-  final Category category;
-  final User owner;
-  final List<ProductImage> images;
+  final Category? category;
+  final User? owner;
+  final bool isFavorite;
+  final int viewCount;
 
   Product({
     required this.id,
@@ -25,17 +27,19 @@ class Product {
     this.description,
     this.price,
     this.priceRange,
-    required this.condition,
-    required this.saleType,
+    this.condition,
+    this.saleType,
     this.location,
-    required this.status,
+    this.status,
     required this.categoryId,
     required this.userId,
+    this.imageUrl,
     this.createdAt,
     this.updatedAt,
-    required this.category,
-    required this.owner,
-    this.images = const [],
+    this.category,
+    this.owner,
+    this.isFavorite = false,
+    this.viewCount = 0,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -57,11 +61,15 @@ class Product {
       updatedAt: json['updated_at'] != null 
           ? DateTime.parse(json['updated_at']) 
           : null,
-      category: Category.fromJson(json['category']),
-      owner: User.fromJson(json['owner']),
-      images: (json['images'] as List<dynamic>?)
-          ?.map((e) => ProductImage.fromJson(e))
-          .toList() ?? [],
+      imageUrl: json['image_url'],
+      category: json['category'] != null 
+          ? Category.fromJson(json['category'])
+          : null,
+      owner: json['owner'] != null 
+          ? User.fromJson(json['owner'])
+          : null,
+      isFavorite: json['is_favorite'] ?? false,
+      viewCount: json['view_count'] ?? 0,
     );
   }
 
@@ -78,11 +86,13 @@ class Product {
       'status': status,
       'category_id': categoryId,
       'user_id': userId,
+      'image_url': imageUrl,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
-      'category': category.toJson(),
-      'owner': owner.toJson(),
-      'images': images.map((e) => e.toJson()).toList(),
+      'category': category?.toJson(),
+      'owner': owner?.toJson(),
+      'is_favorite': isFavorite,
+      'view_count': viewCount,
     };
   }
 
@@ -90,65 +100,15 @@ class Product {
     if (price != null) {
       return '₺${price!.toStringAsFixed(0)}';
     }
-    return priceRange ?? 'Fiyat belirtilmemiş';
-  }
-
-  String get primaryImageUrl {
-    if (images.isEmpty) {
-      return 'https://via.placeholder.com/300x300?text=Resim+Yok';
+    if (priceRange != null) {
+      return priceRange!;
     }
-    
-    final primaryImage = images.firstWhere(
-      (img) => img.isPrimary,
-      orElse: () => images.first,
-    );
-    return primaryImage.imageUrl;
+    return 'Fiyat belirtilmemiş';
+  }
+
+  String? get primaryImageUrl {
+    return imageUrl;
   }
 }
 
-class ProductImage {
-  final int id;
-  final int itemId;
-  final String imageUrl;
-  final bool isPrimary;
-  final DateTime? createdAt;
-
-  ProductImage({
-    required this.id,
-    required this.itemId,
-    required this.imageUrl,
-    this.isPrimary = false,
-    this.createdAt,
-  });
-
-  factory ProductImage.fromJson(Map<String, dynamic> json) {
-    return ProductImage(
-      id: json['id'],
-      itemId: json['item_id'],
-      imageUrl: json['image_url'],
-      isPrimary: json['is_primary'] ?? false,
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at']) 
-          : null,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'item_id': itemId,
-      'image_url': imageUrl,
-      'is_primary': isPrimary,
-      'created_at': createdAt?.toIso8601String(),
-    };
-  }
-
-  factory ProductImage.empty() {
-    return ProductImage(
-      id: 0,
-      itemId: 0,
-      imageUrl: 'https://via.placeholder.com/300x300?text=Resim+Yok',
-      isPrimary: false,
-    );
-  }
-}
+// ProductImage sınıfı kaldırıldı - image_url sütunu kullanılıyor

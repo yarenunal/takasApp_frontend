@@ -48,7 +48,51 @@ class ApiService {
 
   // ===== AUTH ENDPOINTS =====
   
-    /// OTP gönder
+  /// Ürün görüntülenme sayısını artır
+  static Future<bool> incrementProductViewCount(int productId) async {
+    final url = '$baseUrl/products/$productId';
+    
+    print('👁️ Ürün görüntülenme sayısı artırılıyor');
+    print('🌐 URL: $url');
+    print('📱 Product ID: $productId');
+    
+    try {
+      // GET request ile ürün detayını al (otomatik olarak view_count artar)
+      final response = await http.get(
+        Uri.parse(url),
+        headers: _headers,
+      );
+
+      print('📥 Görüntülenme response: ${response.statusCode}');
+      print('📄 Response body: ${response.body}');
+      
+      if (response.statusCode == 200) {
+        print('✅ Ürün detayı alındı, görüntülenme sayısı otomatik artırıldı');
+        
+        // Response'u parse et ve view_count'u kontrol et
+        try {
+          final data = jsonDecode(response.body);
+          if (data['view_count'] != null) {
+            print('👁️ Backend view_count: ${data['view_count']}');
+          } else {
+            print('⚠️ Backend response\'da view_count yok!');
+          }
+        } catch (e) {
+          print('❌ Response parse hatası: $e');
+        }
+        
+        return true;
+      } else {
+        print('❌ Ürün detayı alınamadı: ${response.statusCode}');
+        return false;
+      }
+    } catch (e) {
+      print('💥 Görüntülenme sayısı artırma hatası: $e');
+      return false;
+    }
+  }
+  
+  /// OTP gönder
   static Future<Map<String, dynamic>> sendOtp(String phone) async {
     final url = '$baseUrl/auth/send-otp';  // ✅ Düzeltildi: /auth/send-otp
     
@@ -98,12 +142,10 @@ class ApiService {
 
   /// OTP doğrula ve kullanıcı oluştur
   static Future<Map<String, dynamic>> verifyOtp(String phone, String otp) async {
-    // Farklı endpoint'leri dene
+    // Doğru endpoint kullan
     final endpoints = [
-      '$baseUrl/otp/verify',
-      '$baseUrl/auth/verify-otp',
-      '$baseUrl/auth/otp/verify',
-      '$baseUrl/verify-otp',
+      '$baseUrl/auth/verify-otp',  // ✅ Ana endpoint
+      '$baseUrl/otp/verify',       // Yedek endpoint
     ];
     
     // Telefon numarasını backend formatına uygun hale getir
@@ -408,7 +450,16 @@ class ApiService {
         throw Exception('Token bulunamadı');
       }
 
-      final url = '$baseUrl/products/';
+      // Farklı endpoint'leri dene
+      final endpoints = [
+        '$baseUrl/products/create',
+        '$baseUrl/products/add',
+        '$baseUrl/products/',
+        '$baseUrl/product/create',
+        '$baseUrl/product/add',
+      ];
+
+      final url = endpoints[0]; // İlk endpoint'i dene
       final body = {
         'title': title,
         'description': description,
@@ -425,11 +476,36 @@ class ApiService {
       print('📋 Body: $body');
       print('🔑 Token: ${token.substring(0, 10)}...');
 
-      final response = await http.post(
+      // İlk endpoint'i dene
+      var response = await http.post(
         Uri.parse(url),
         headers: getAuthHeaders(token),
         body: jsonEncode(body),
       );
+
+      // Eğer ilk endpoint çalışmazsa, diğerlerini dene
+      if (response.statusCode == 404 || response.statusCode == 422 || response.statusCode == 500) {
+        print('⚠️ İlk endpoint çalışmadı, diğerleri deneniyor...');
+        
+        for (int i = 1; i < endpoints.length; i++) {
+          try {
+            print('🔄 Endpoint ${i + 1} deneniyor: ${endpoints[i]}');
+            response = await http.post(
+              Uri.parse(endpoints[i]),
+              headers: getAuthHeaders(token),
+              body: jsonEncode(body),
+            );
+            
+            if (response.statusCode != 404 && response.statusCode != 422 && response.statusCode != 500) {
+              print('✅ Endpoint ${i + 1} çalıştı: ${endpoints[i]}');
+              break;
+            }
+          } catch (e) {
+            print('❌ Endpoint ${i + 1} hatası: $e');
+            continue;
+          }
+        }
+      }
 
       print('📥 Response alındı:');
       print('   Status Code: ${response.statusCode}');
@@ -462,9 +538,13 @@ class ApiService {
       print('🔄 KULLANICI ÜRÜNLERİ GETİRİLİYOR');
       print('🌐 URL: $url');
 
+      final headers = getAuthHeaders(token);
+      print('🔑 JWT Token: ${token.substring(0, 20)}...');
+      print('📋 Request Headers: $headers');
+      
       final response = await http.get(
         Uri.parse(url),
-        headers: getAuthHeaders(token),
+        headers: headers,
       );
 
       print('📥 Response alındı:');
@@ -513,9 +593,17 @@ class ApiService {
 
       if (saleType != null && saleType.isNotEmpty) {
         queryParams['sale_type'] = saleType;
+        print('💰 Sale Type parametresi eklendi: $saleType');
       }
 
       final uri = Uri.parse('$baseUrl/products/').replace(queryParameters: queryParams);
+      
+      print('🌐 API Request URL: $uri');
+      print('📋 Query Parameters: $queryParams');
+      print('🔍 Filtreleme detayları:');
+      print('   📱 Category ID: $categoryId');
+      print('   💰 Sale Type: $saleType');
+      print('   🔍 Search: $search');
       
       final response = await http.get(uri, headers: _headers);
 
@@ -525,11 +613,31 @@ class ApiService {
             .map((json) => Product.fromJson(json))
             .toList();
         
+        print('📥 API Response:');
+        print('   📊 Toplam ürün: ${products.length}');
+        print('   🔍 Filtreleme sonuçları:');
+        for (var product in products.take(5)) { // İlk 5 ürünü göster
+          print('      - ${product.title}: ${product.saleType} (Kategori: ${product.categoryId})');
+        }
+        
+        // Filtreleme kontrolü
+        if (categoryId != null || saleType != null) {
+          print('🔍 Filtreleme Kontrolü:');
+          print('   📱 Beklenen Kategori ID: $categoryId');
+          print('   💰 Beklenen Sale Type: $saleType');
+          print('   📊 Gelen ürünler:');
+          for (var product in products) {
+            print('      - ${product.title}: Kategori ${product.categoryId}, Sale Type: ${product.saleType}');
+          }
+        }
+        
         return {
           'products': products,
           'pagination': data['pagination'],
         };
       } else {
+        print('❌ API Error: ${response.statusCode}');
+        print('   Body: ${response.body}');
         throw Exception('Ürünler getirilemedi: ${response.statusCode}');
       }
     } catch (e) {
@@ -553,6 +661,102 @@ class ApiService {
       }
     } catch (e) {
       throw Exception('Bağlantı hatası: $e');
+    }
+  }
+
+  // ===== FAVORITE ENDPOINTS =====
+  
+  /// Favori ürünleri getir
+  static Future<List<Product>> getFavoriteProducts() async {
+    try {
+      final token = await _getStoredToken();
+      if (token == null) {
+        throw Exception('Token bulunamadı');
+      }
+
+      final response = await http.get(
+        Uri.parse('$baseUrl/favorites/'),
+        headers: getAuthHeaders(token),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return (data['products'] as List)
+            .map((json) => Product.fromJson(json))
+            .toList();
+      } else {
+        throw Exception('Favori ürünler getirilemedi: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Bağlantı hatası: $e');
+    }
+  }
+
+  /// Ürünü favorilere ekle
+  static Future<bool> addToFavorites(int productId) async {
+    try {
+      print('❤️ Favori ekleme başladı: $productId');
+      
+      final token = await _getStoredToken();
+      if (token == null) {
+        print('❌ Token bulunamadı');
+        throw Exception('Token bulunamadı');
+      }
+      
+      print('🔑 Token bulundu: ${token.substring(0, 20)}...');
+
+      final url = '$baseUrl/products/$productId/favorite';
+      print('🌐 API URL: $url');
+      
+      final response = await http.post(
+        Uri.parse(url),
+        headers: getAuthHeaders(token),
+      );
+
+      print('📥 Response: ${response.statusCode}');
+      print('📄 Body: ${response.body}');
+
+      final success = response.statusCode == 200 || response.statusCode == 201;
+      print('✅ Favori ekleme ${success ? 'başarılı' : 'başarısız'}: ${response.statusCode}');
+      
+      return success;
+    } catch (e) {
+      print('💥 Favori ekleme hatası: $e');
+      throw Exception('Favori eklenemedi: $e');
+    }
+  }
+
+  /// Ürünü favorilerden çıkar
+  static Future<bool> removeFromFavorites(int productId) async {
+    try {
+      print('❌ Favori çıkarma başladı: $productId');
+      
+      final token = await _getStoredToken();
+      if (token == null) {
+        print('❌ Token bulunamadı');
+        throw Exception('Token bulunamadı');
+      }
+      
+      print('🔑 Token bulundu: ${token.substring(0, 20)}...');
+
+      final url = '$baseUrl/products/$productId/favorite';
+      print('🌐 API URL: $url');
+      
+      final response = await http.delete(
+        Uri.parse(url),
+        headers: getAuthHeaders(token),
+      );
+
+      print('📥 Response: ${response.statusCode}');
+      print('📄 Body: ${response.body}');
+
+      final success = response.statusCode == 200 || response.statusCode == 204;
+      print('✅ Favori çıkarma ${success ? 'başarılı' : 'başarısız'}: ${response.statusCode}');
+      
+      return success;
+    } catch (e) {
+      print('💥 Favori çıkarma hatası: $e');
+      throw Exception('Favori çıkarılamadı: $e');
     }
   }
 

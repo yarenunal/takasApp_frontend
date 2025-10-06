@@ -133,12 +133,12 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                   spacing: 16,
                   runSpacing: 16,
                   children: [
-                    _buildAvatarOption('https://via.placeholder.com/100/FF6B6B/FFFFFF?text=A', 'A'),
-                    _buildAvatarOption('https://via.placeholder.com/100/4ECDC4/FFFFFF?text=B', 'B'),
-                    _buildAvatarOption('https://via.placeholder.com/100/45B7D1/FFFFFF?text=C', 'C'),
-                    _buildAvatarOption('https://via.placeholder.com/100/96CEB4/FFFFFF?text=D', 'D'),
-                    _buildAvatarOption('https://via.placeholder.com/100/FFEAA7/000000?text=E', 'E'),
-                    _buildAvatarOption('https://via.placeholder.com/100/DDA0DD/FFFFFF?text=F', 'F'),
+                            _buildAvatarOption('A', 'A'),
+        _buildAvatarOption('B', 'B'),
+        _buildAvatarOption('C', 'C'),
+        _buildAvatarOption('D', 'D'),
+        _buildAvatarOption('E', 'E'),
+        _buildAvatarOption('F', 'F'),
                   ],
                 ),
                 const SizedBox(height: 32),
@@ -207,14 +207,14 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     );
   }
 
-  Widget _buildAvatarOption(String url, String text) {
-    final isSelected = _selectedAvatarUrl == url;
+  Widget _buildAvatarOption(String letter, String displayLetter) {
+    final isSelected = _selectedAvatarUrl == letter;
     return GestureDetector(
       onTap: () {
         setState(() {
-          _selectedAvatarUrl = url;
+          _selectedAvatarUrl = letter;
         });
-        AppLogger.info('Avatar seçildi: $url');
+        AppLogger.info('Avatar seçildi: $letter');
       },
       child: Container(
         width: 80,
@@ -225,26 +225,16 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             color: isSelected ? Colors.blue : Colors.grey.shade300,
             width: isSelected ? 3 : 1,
           ),
+          color: isSelected ? Colors.blue.shade50 : Colors.white,
         ),
-        child: ClipOval(
-          child: Image.network(
-            url,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                color: Colors.grey.shade200,
-                child: Center(
-                  child: Text(
-                    text,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ),
-              );
-            },
+        child: Center(
+          child: Text(
+            displayLetter,
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey.shade600,
+            ),
           ),
         ),
       ),
@@ -266,9 +256,8 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     // Token kontrolü
     final token = await AuthService.getAccessToken();
     if (token == null) {
-      print('❌ Token bulunamadı, geçici token oluşturuluyor...');
-      await AuthService.createTempToken('unknown');
-      print('🔑 Geçici token oluşturuldu');
+      print('❌ Token bulunamadı, gerçek JWT token gerekli');
+      throw Exception('Authentication gerekli. Lütfen önce giriş yapın.');
     } else {
       print('🔑 Mevcut token: ${token.substring(0, 20)}...');
     }

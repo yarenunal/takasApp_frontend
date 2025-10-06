@@ -27,7 +27,24 @@ class CategoryProvider extends ChangeNotifier {
       notifyListeners();
 
       _categories = await ApiService.getCategories();
+      
+      // Alt kategorileri (subcategories) düz listeye çıkar
+      List<Category> allSubcategories = [];
+      for (var category in _categories) {
+        if (category.subcategories.isNotEmpty) {
+          allSubcategories.addAll(category.subcategories);
+        }
+      }
+      
+      // Alt kategorileri ana listeye ekle
+      _categories.addAll(allSubcategories);
+      
       _mainCategories = _categories.where((cat) => cat.type == 'main').toList();
+      
+      print('📊 Kategoriler yüklendi:');
+      print('   📱 Ana kategoriler: ${_mainCategories.length}');
+      print('   📱 Alt kategoriler: ${allSubcategories.length}');
+      print('   📱 Toplam: ${_categories.length}');
       
       _isLoading = false;
       notifyListeners();

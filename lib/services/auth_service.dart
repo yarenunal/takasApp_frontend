@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../models/user.dart';
 import 'api_service.dart';
 
@@ -9,6 +11,7 @@ class AuthService {
   static const String _tokenKey = 'access_token';
   static const String _refreshTokenKey = 'refresh_token';
   static const String _userKey = 'user_data';
+  static const String baseUrl = 'http://127.0.0.1:8000/api/v1';
 
   // ===== TOKEN MANAGEMENT =====
   
@@ -36,6 +39,17 @@ class AuthService {
   static Future<void> clearTokens() async {
     await _secureStorage.delete(key: _tokenKey);
     await _secureStorage.delete(key: _refreshTokenKey);
+    print('🗑️ Tüm token\'lar temizlendi');
+  }
+  
+  /// Geçici token'ları temizle
+  static Future<void> clearTempTokens() async {
+    final token = await getAccessToken();
+    if (token != null && token.startsWith('temp_')) {
+      print('🗑️ Geçici token tespit edildi, temizleniyor...');
+      await clearTokens();
+      print('✅ Geçici token temizlendi');
+    }
   }
 
   // ===== USER DATA MANAGEMENT =====
@@ -89,30 +103,16 @@ class AuthService {
         print('💾 Gerçek token kaydedildi');
         return response;
       } else {
-        print('⚠️ Response\'da access_token bulunamadı');
-        print('🔄 Geçici token oluşturuluyor...');
-        
-        // Geçici token oluştur
-        await createTempToken(phone);
-        print('💾 Geçici token kaydedildi');
-        
-        // Response'a geçici token ekle
-        response['access_token'] = await getAccessToken();
-        return response;
+        print('❌ Response\'da access_token bulunamadı');
+        print('🚨 Gerçek JWT token gerekli!');
+        throw Exception('JWT token alınamadı. Lütfen tekrar deneyin.');
       }
     } catch (e) {
       print('💥 OTP doğrulama hatası: $e');
-      print('🔄 Geçici token oluşturuluyor...');
+      print('❌ Geçici token oluşturulmayacak, gerçek JWT token gerekli');
       
-      // Hata durumunda geçici token oluştur
-      await createTempToken(phone);
-      print('💾 Geçici token kaydedildi');
-      
-      return {
-        'access_token': await getAccessToken(),
-        'user': null,
-        'message': 'Geçici token oluşturuldu'
-      };
+      // Hata durumunda exception fırlat
+      throw Exception('OTP doğrulama başarısız: $e');
     }
   }
 
@@ -195,20 +195,54 @@ class AuthService {
     return await getUser();
   }
   
-  /// Geçici token oluştur (OTP doğrulama sonrası)
-  static Future<void> createTempToken(String phone) async {
-    print('🔑 Geçici token oluşturuluyor...');
-    print('📱 Telefon: $phone');
+  /// JWT token kontrol et
+  static Future<bool> hasValidToken() async {
+    final token = await getAccessToken();
+    if (token == null) return false;
     
-    // Phone parametresini güvenli hale getir
-    final safePhone = phone.isEmpty || phone == 'unknown' ? 'temp' : phone.replaceAll(RegExp(r'[^0-9]'), '');
+    // Geçici token kontrolü
+    if (token.startsWith('temp_')) {
+      print('⚠️ Geçici token tespit edildi, gerçek JWT token gerekli');
+      return false;
+    }
     
-    // Geçici token oluştur
-    final tempToken = 'temp_${safePhone}_${DateTime.now().millisecondsSinceEpoch}';
-    print('🔑 Geçici token: ${tempToken.length > 20 ? tempToken.substring(0, 20) + '...' : tempToken}');
-    
-    // Token'ı kaydet
-    await saveAccessToken(tempToken);
-    print('💾 Geçici token kaydedildi');
+    return true;
+  }
+
+  /// Access token'ı refresh token ile yenile
+  static Future<bool> refreshAccessToken(String refreshToken) async {
+    try {
+      print('🔄 Access token yenileniyor...');
+      
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/refresh'),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'refresh_token': refreshToken,
+        }),
+      );
+
+      print('📥 Response: ${response.statusCode}');
+      print('📄 Body: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final newAccessToken = data['access_token'];
+        
+        if (newAccessToken != null) {
+          await saveAccessToken(newAccessToken);
+          print('✅ Access token yenilendi');
+          return true;
+        }
+      }
+      
+      print('❌ Access token yenilenemedi: ${response.statusCode}');
+      return false;
+    } catch (e) {
+      print('❌ Token yenileme hatası: $e');
+      return false;
+    }
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:convert' show base64Url;
 import '../models/user.dart';
 import '../services/auth_service.dart';
 import '../utils/logger.dart';
@@ -25,6 +27,7 @@ class AuthProvider extends ChangeNotifier {
   // Constructor - Mevcut kullanıcıyı yükle
   AuthProvider() {
     _loadCurrentUser();
+    _checkAndClearTempTokens();
   }
 
   /// Mevcut kullanıcıyı yükle
@@ -248,5 +251,69 @@ class AuthProvider extends ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  /// Token'ı yenile
+  Future<bool> refreshToken() async {
+    try {
+      print('🔄 Token yenileniyor...');
+      
+      final refreshToken = await AuthService.getRefreshToken();
+      if (refreshToken == null) {
+        print('❌ Refresh token bulunamadı');
+        return false;
+      }
+      
+      final success = await AuthService.refreshAccessToken(refreshToken);
+      if (success) {
+        print('✅ Token başarıyla yenilendi');
+        // Kullanıcı bilgilerini yeniden yükle
+        await _loadCurrentUser();
+        return true;
+      } else {
+        print('❌ Token yenilenemedi');
+        return false;
+      }
+    } catch (e) {
+      print('❌ Token yenileme hatası: $e');
+      return false;
+    }
+  }
+
+  /// Token'ın süresi dolmuş mu kontrol et
+  Future<bool> isTokenExpired() async {
+    try {
+      final token = await AuthService.getAccessToken();
+      if (token == null) return true;
+      
+      // JWT token'ı decode et ve expiration time'ı kontrol et
+      final parts = token.split('.');
+      if (parts.length != 3) return true;
+      
+      final payload = parts[1];
+      final normalized = base64Url.normalize(payload);
+      final resp = utf8.decode(base64Url.decode(normalized));
+      final payloadMap = json.decode(resp);
+      
+      final exp = payloadMap['exp'] as int?;
+      if (exp == null) return true;
+      
+      final expiry = DateTime.fromMillisecondsSinceEpoch(exp * 1000);
+      final now = DateTime.now();
+      
+      return now.isAfter(expiry);
+    } catch (e) {
+      print('❌ Token expiration kontrol hatası: $e');
+      return true;
+    }
+  }
+  
+  /// Geçici token'ları kontrol et ve temizle
+  Future<void> _checkAndClearTempTokens() async {
+    try {
+      await AuthService.clearTempTokens();
+    } catch (e) {
+      print('❌ Geçici token temizleme hatası: $e');
+    }
   }
 }

@@ -4,15 +4,18 @@ import 'utils/logger.dart';
 import 'providers/auth_provider.dart';
 import 'providers/category_provider.dart';
 import 'providers/product_provider.dart';
+import 'providers/favorite_provider.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/category_screen.dart';
 import 'screens/product_screen.dart';
 import 'screens/product_detail_screen.dart';
 import 'screens/add_product_screen.dart';
+import 'models/product.dart';
 import 'screens/profile_screen.dart';
 import 'screens/otp_verification_screen.dart';
 import 'screens/create_profile_screen.dart';
+import 'screens/favorites_screen.dart';
 
 void main() {
   runApp(const TakasApp());
@@ -28,6 +31,7 @@ class TakasApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
         ChangeNotifierProvider(create: (_) => ProductProvider()),
+        ChangeNotifierProvider(create: (_) => FavoriteProvider()),
       ],
               child: MaterialApp(
           title: 'Takas Uygulaması',
@@ -74,8 +78,13 @@ class TakasApp extends StatelessWidget {
           '/home': (context) => const HomeScreen(),
           '/categories': (context) => const CategoryScreen(),
           '/products': (context) => const ProductsScreen(),
-          '/product-detail': (context) => const ProductDetailScreen(),
+          '/product-detail': (context) {
+            final args = ModalRoute.of(context)?.settings.arguments;
+            final product = args is Product ? args : null;
+            return ProductDetailScreen(product: product);
+          },
           '/add-product': (context) => const AddProductScreen(),
+          '/favorites': (context) => const FavoritesScreen(),
           '/profile': (context) => const ProfileScreen(),
           '/create-profile': (context) => const CreateProfileScreen(),
           '/otp-verification': (context) {

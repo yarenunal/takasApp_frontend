@@ -179,27 +179,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
     final authProvider = context.read<AuthProvider>();
     
-    // Backend OTP ile karşılaştır
+    // Debug: OTP bilgilerini logla
     final backendOtp = authProvider.backendOtp;
     print('🔢 Backend OTP: $backendOtp');
     print('🔢 Kullanıcı OTP: $otp');
-    print('✅ OTP Eşleşmesi: ${otp == backendOtp}');
+    print('📱 Telefon: ${widget.phone}');
     
-    if (otp == backendOtp) {
-      print('🎉 OTP kodları eşleşiyor! Profil oluşturma sayfasına yönlendiriliyor...');
-      
-      // OTP eşleştiğinde direkt yönlendir
-      if (mounted) {
-        print('✅ Widget mounted, profil oluşturma sayfasına yönlendiriliyor...');
-        Navigator.pushReplacementNamed(context, '/create-profile');
-        print('🎯 Yönlendirme tamamlandı');
-      } else {
-        print('❌ Widget unmounted, yönlendirme yapılamıyor');
-      }
-      return;
-    } else {
-      print('❌ OTP kodları eşleşmiyor! Backend API çağrısı yapılıyor...');
-    }
+    // Her zaman backend'e OTP doğrulama yap
+    print('🔄 Backend\'e OTP doğrulama yapılıyor...');
     
     print('🔄 AuthProvider alındı, verifyOtp çağrılıyor...');
     

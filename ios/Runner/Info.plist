@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Ürün fotoğrafı eklemek için galeri erişimi gerekiyor</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Ürün fotoğrafı çekmek için kamera erişimi gerekiyor</string>
 </dict>
 </plist>
